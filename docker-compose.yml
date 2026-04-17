@@ -1,0 +1,93 @@
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: mongo
+    ports:
+      - "27017:27017"
+    restart: always
+
+  redis:
+    image: redis:7.2
+    container_name: redis
+    ports:
+      - "6379:6379"
+    restart: always
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  user-service:
+    build: ./services/user-service
+    container_name: user-service
+    ports:
+      - "4001:4001"
+    depends_on:
+      - mongo
+
+  music-service:
+    build: ./services/music-service
+    container_name: music-service
+    ports:
+      - "4002:4002"
+    depends_on:
+      - mongo
+      - redis
+
+  playlist-service:
+    build: ./services/playlist-service
+    container_name: playlist-service
+    ports:
+      - "4003:4003"
+    depends_on:
+      - mongo
+
+  social-service:
+    build: ./services/social-service
+    container_name: social-service
+    ports:
+      - "4004:4004"
+    depends_on:
+      - mongo
+      - kafka
+
+  notification-service:
+    build: ./services/notification-service
+    container_name: notification-service
+    depends_on:
+      - kafka
+
+  url-shortener-service:
+    build: ./services/url-shortener-service
+    container_name: url-shortener-service
+    ports:
+      - "4006:4006"
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "4000:4000"
+    depends_on:
+      - user-service
+      - music-service
+      - playlist-service
+      - social-service
